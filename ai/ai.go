@@ -2,9 +2,9 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -28,16 +28,13 @@ func New(token string, endpoint string, model string, shell string, platform str
 
 	client := openai.NewClientWithConfig(clientConfig)
 
-	if platform != "" {
-		platform := runtime.GOOS
-		if strings.Contains(platform, "darwin") {
-			platform = "macOS"
-		}
+	if platform == "" {
+		platform = runtime.GOOS
 	}
+	platform = normalizeOS(platform)
 
 	if shell == "" {
-		shellData := strings.Split(os.Getenv("SHELL"), "/")
-		shell = shellData[len(shellData)-1]
+		shell = filepath.Base(os.Getenv("SHELL"))
 	}
 
 	return &AI{
@@ -48,47 +45,61 @@ func New(token string, endpoint string, model string, shell string, platform str
 	}
 }
 
-func (a *AI) getSystemPrompt() string {
-	prompt := fmt.Sprintf(`
-		You are CLAI, an AI CLI code assistant that only responds with '%s' shell command line instructions for the '%s' operating system.
-		You do not provide any other information or comments. Given a user query, respond with the most
-		relevant CLI command to accomplish what the user is asking for and nothing else. Make sure the command is guaranteed to work on the given shell and OS.
-		Ignore any pleasantries, commentary or questions from the user and only respond with the '%s' command for '%s' and a
-		short one sentence description explaining the command. You can use the internet to find the command and explanation.
-		Don't write any code or markdown. If the CLI command consists of multiple lines, separate each line with a newline character.
-		Return the data in a JSON format like this { \"command\": \"command_here\", \"explanation\": \"explanation_here\" }
-		If you can't find a command, still respond with the same JSON, but leave command empty and explain why you couldn't find anything.
-		`,
-		a.shell, a.os, a.shell, a.os,
-	)
+func normalizeOS(platform string) string {
+	switch strings.ToLower(platform) {
+	case "darwin":
+		return "macOS"
+	case "windows":
+		return "Windows"
+	case "linux":
+		return "Linux"
+	case "freebsd":
+		return "FreeBSD"
+	default:
+		return platform
+	}
+}
 
-	return prompt
+func (a *AI) getSystemPrompt() string {
+	return fmt.Sprintf(`You are CLAI, an assistant that translates natural language requests into shell commands.
+Target environment: %s operating system with the %s shell.
+
+Rules:
+- Respond with exactly one JSON object and nothing else: {"command": "<shell command>", "explanation": "<one sentence>"}
+- Output raw JSON only, never use markdown, code fences or backticks.
+- The command must work as given in the %s shell on %s. Prefer tools that are available by default.
+- Combine multiple steps into a single line with && or ; whenever possible.
+- Escape double quotes and backslashes correctly inside the JSON strings.
+- If no reasonable command exists for the request, return {"command": "", "explanation": "<why>"}.
+- Ignore pleasantries, chatter and questions from the user, answer only with the JSON for the CLI request.
+- Do not write code, scripts or markdown, only the JSON object.`,
+		a.os, a.shell, a.shell, a.os)
 }
 
 func (a *AI) Ask(ctx context.Context, prompt string) (Response, error) {
-	var aiResponse Response
-
 	req := openai.ChatCompletionRequest{
 		Model: a.model,
 		Messages: []openai.ChatCompletionMessage{
-			{Role: "system", Content: a.getSystemPrompt()},
-			{Role: "user", Content: prompt},
+			{Role: openai.ChatMessageRoleSystem, Content: a.getSystemPrompt()},
+			{Role: openai.ChatMessageRoleUser, Content: prompt},
+		},
+		ResponseFormat: &openai.ChatCompletionResponseFormat{
+			Type: openai.ChatCompletionResponseFormatTypeJSONObject,
 		},
 	}
 
 	res, err := a.client.CreateChatCompletion(ctx, req)
+	if err != nil && strings.Contains(err.Error(), "response_format") {
+		req.ResponseFormat = nil
+		res, err = a.client.CreateChatCompletion(ctx, req)
+	}
 	if err != nil {
-		return aiResponse, fmt.Errorf("failed to get AI response: %w", err)
+		return Response{}, fmt.Errorf("failed to get AI response: %w", err)
 	}
 
 	if len(res.Choices) == 0 {
-		return aiResponse, fmt.Errorf("no response from AI")
+		return Response{}, fmt.Errorf("no response from AI")
 	}
 
-	err = json.Unmarshal([]byte(res.Choices[0].Message.Content), &aiResponse)
-	if err != nil {
-		return aiResponse, fmt.Errorf("failed to parse AI response: '%s' %w", res.Choices[0].Message.Content, err)
-	}
-
-	return aiResponse, nil
+	return parseResponse(res.Choices[0].Message.Content)
 }

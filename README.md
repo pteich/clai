@@ -40,7 +40,7 @@ brew install clai
 
 ## OpenAI API
 
-CLAI uses the OpenAI API to generate the commands. Per default, it uses Groq with the "llama3-70b-8192" model.
+CLAI uses the OpenAI API to generate the commands. Per default, it uses Groq with the "openai/gpt-oss-120b" model.
 You need to provide a valid token to use the API (either per config file, see below or environment variable CLAI_TOKEN).
 
 To use OpenAI, provide an empty endpoint or use https://api.openai.com/v1 and a valid OpenAI model.

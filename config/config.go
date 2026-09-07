@@ -12,7 +12,6 @@ type Config struct {
 	Model    string `env:"CLAI_MODEL" cli:"model" usage:"The model to use"`
 	Shell    string `env:"CLAI_SHELL" cli:"shell" usage:"The target shell to generate commands for, empty for current shell"`
 	OS       string `env:"CLAI_OS" cli:"os" usage:"The target OS to generate commands for, empty for current OS"`
-	Phrase   string `arg:"1"`
 }
 
 func FindConfigFile() (string, error) {

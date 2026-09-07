@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -22,7 +23,7 @@ func main() {
 
 	cfg := config.Config{
 		Endpoint: "https://api.groq.com/openai/v1",
-		Model:    "llama3-70b-8192",
+		Model:    "openai/gpt-oss-120b",
 	}
 
 	opts := make([]configstruct.Option, 0)
@@ -32,14 +33,16 @@ func main() {
 		opts = append(opts, configstruct.WithYamlConfig(configPath))
 	}
 
-	err = configstruct.Parse(&cfg, opts...)
+	flagSet := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	err = configstruct.ParseWithFlagSet(flagSet, os.Args, &cfg, opts...)
 	if err != nil {
 		fmt.Println("Failed to parse config:", err)
 		fmt.Println("Usage: clai <prompt>")
 		os.Exit(1)
 	}
 
-	if len(os.Args) < 2 {
+	phrase := strings.Join(flagSet.Args(), " ")
+	if phrase == "" {
 		fmt.Println("Usage: clai <prompt>")
 		os.Exit(1)
 	}
@@ -48,7 +51,6 @@ func main() {
 	defer cancel()
 
 	aiClient := ai.New(cfg.Token, cfg.Endpoint, cfg.Model, cfg.Shell, cfg.OS)
-	phrase := strings.Join(os.Args[1:], " ")
 
 	err = putils.RunWithDefaultSpinner("🤖 Thinking...", func(spinner *pterm.SpinnerPrinter) error {
 		aiRes, err = aiClient.Ask(ctx, phrase)
