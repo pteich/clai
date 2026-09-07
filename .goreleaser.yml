@@ -87,6 +87,6 @@ brews:
       name: homebrew-tap
 
 release:
-  draft: true
+  draft: false
   replace_existing_draft: true
   replace_existing_artifacts: true

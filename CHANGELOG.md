@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/pteich/clai/compare/v0.1.5...v0.2.0) (2026-09-07)
+
+
+### Features
+
+* Upgrade and refactoring of AI package: dependency upgrades, new default model (openai/gpt-oss-120b on Groq), improved system prompt, JSON response mode with robust parsing, OS/shell detection fixes and tests ([3415e2a](https://github.com/pteich/clai/commit/3415e2ae81517b24a4096c68d69dc34a6bccfede))
+
 ## [0.1.5](https://github.com/pteich/clai/compare/v0.1.4...v0.1.5) (2024-10-19)
 
 
