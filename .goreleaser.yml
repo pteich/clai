@@ -16,6 +16,12 @@ builds:
     goarch:
       - amd64
       - arm64
+      - "386"
+    go386:
+      - softfloat
+    ignore:
+      - goos: darwin
+        goarch: "386"
     ldflags:
       - -s -w
       - -X main.version={{.Version}}
